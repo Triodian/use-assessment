@@ -31,3 +31,25 @@ npx wrangler secret put DEMO_LOGIN --env test     # test site
 Until it is set, the demo sign-in on that site says the username or password is wrong; email sign-in is unaffected.
 `anyCharAt` (optional) lists character positions where any character is accepted, for a password with a character
 that is not on every keyboard; the hash is then made with `maskPassword()` applied first.
+
+## The open demo (3 December 2026)
+
+On the demo sites a visitor needs no sign-in. With `SUITE_DEMO` and `DEMO_OPEN` both `on` (wrangler.jsonc), a signed-out
+visitor to a page is given the demo cookie for the demo account and sent on to the worked example named by
+`DEMO_DEFAULT_EXAMPLE` (the app's Australian example), unless the link already names one with `?example=`. Links from
+Obligations Atlas and Triodian Start therefore open straight into the app.
+
+That cookie is made without the password, so its holder is a **viewer**, as is anyone who came in by Triodian Start's
+Try first. A viewer:
+
+- can read every page and open the worked examples (which are never saved anyway);
+- is refused any change (any API call other than GET or HEAD) and all of `/api/admin/*`, with a 403 and the code
+  `demo_view_only`;
+- causes no email: the Worker passes no sender for a viewer.
+
+Signing in at `/login` with `trio_demo` and its password gives the demo account its full rights, as before. A person who
+signs in as themselves is never treated as a viewer, even with a viewer cookie left in the browser.
+
+If a browser refuses the cookie, the visitor is sent to the sign-in page rather than round in a loop. Client
+deployments set neither `SUITE_DEMO` nor `DEMO_OPEN`, so their pages keep requiring a sign-in. Tests:
+`tests/open-demo.test.mjs` (the same file in all four apps) and `tests/login.test.mjs`.
