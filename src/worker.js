@@ -8,7 +8,7 @@
 //                 the older Access service token still works where neither is set
 //   email     → Cloudflare Email Service binding EMAIL, only when NOTIFY_SENDING is "on" (off by default)
 // The same handler runs on Node with SQLite (src/node.js, lib/platform/node.js): env is the platform (development plan ID.3).
-import { whoIs, handleAuth, gate, markDemo } from '../lib/identity/session.js';
+import { whoIs, handleAuth, gate, markDemo, demoViewer, viewerRefusal } from '../lib/identity/session.js';
 import { serviceLink, handleLink } from '../lib/platform/links.js';
 import { statusForService } from './status.js';
 import { d1Store } from '../lib/store/d1.js';
@@ -101,19 +101,23 @@ export default {
     if (link) return link;
 
     const who = await whoIs(request, env);
+    // The open demo is view-only: a viewer changes nothing, sees no administration and causes no email.
+    const refused = await viewerRefusal(request, env);
+    if (refused) return refused;
+    const viewer = await demoViewer(request, env);
     if (!who.email) return json({ error: who.error }, who.status || 401);
     if (!env.DB) return json({ error: 'The database is not connected to this site yet.' }, 503);
 
     try {
       const r = await handle({
         method: request.method, path: url.pathname, email: who.email, text: () => request.text(),
-        demoAdmins: demoAdmins(env),
+        demoAdmins: viewer ? [] : demoAdmins(env),
         firstAdmins: String(env.FIRST_ADMINS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean),
         site: env.SITE_LABEL || '', readCalibration: calibrationReader(env),
         // The jurisdiction and sector this deployment starts in (set at install); a new engagement starts on their pack.
         defaults: { jurisdiction: String(env.DEFAULT_JURISDICTION || 'AU').toUpperCase(), sector: env.DEFAULT_SECTOR || '' },
         linkMissing: serviceLink(env, 'APPETITE', ['calibrationSet']) ? [] : ['the APPETITE service binding'],
-        origin: siteUrl(env, request), sender: emailSender(env), defer: p => ctx.waitUntil(p),
+        origin: siteUrl(env, request), sender: viewer ? null : emailSender(env), defer: p => ctx.waitUntil(p),
       }, storeFor(env));
       return json(r.body, r.status);
     } catch (e) {

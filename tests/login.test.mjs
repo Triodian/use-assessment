@@ -19,10 +19,13 @@ const HOST = 'https://' + cfg.routes[0].pattern;
 const go = (path, init = {}) => worker.fetch(new Request(HOST + path, { redirect: 'manual', ...init }), env, { waitUntil() {} });
 const login = (u, p, next = '/') => go('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ username: u, password: p, next }).toString() });
 
+// With the open demo off (a client site, or DEMO_OPEN removed), pages need a sign-in. tests/open-demo.test.mjs covers it on.
+const openSetting = env.DEMO_OPEN; env.DEMO_OPEN = 'off';
 let r = await go('/');
 check('a signed-out visitor to the app is sent to the sign-in page', r.status === 303 && r.headers.get('Location') === '/login?next=%2F');
 r = await go('/admin/');
 check('and from Admin, with the way back kept', r.headers.get('Location') === '/login?next=%2Fadmin%2F');
+env.DEMO_OPEN = openSetting;
 check('the sign-in page itself is open', (await (await go('/login/')).text()) === 'asset /login/');
 check('scripts, styles and fonts are open', (await (await go('/app.css')).text()) === 'asset /app.css');
 r = await go('/api/me');
